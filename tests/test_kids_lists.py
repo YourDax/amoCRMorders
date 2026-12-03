@@ -353,7 +353,7 @@ class MaxChatReading(unittest.TestCase):
 
         def evaluate(script):
             if script == _BUBBLES_JS:
-                return {"messages": next(snapshots), "hasReplies": False}
+                return [{"text": message, "isReply": False} for message in next(snapshots)]
             if script == _SCROLLER_JS:
                 return next(scrollers)
             if script == _SCROLL_BOTTOM_JS:
@@ -383,7 +383,7 @@ class MaxChatReading(unittest.TestCase):
 
         def evaluate(script):
             if script == _BUBBLES_JS:
-                return {"messages": next(snapshots), "hasReplies": False}
+                return [{"text": message, "isReply": False} for message in next(snapshots)]
             if script == _SCROLLER_JS:
                 return True
             if script == _SCROLL_BOTTOM_JS:
@@ -419,7 +419,7 @@ class MaxChatReading(unittest.TestCase):
             nonlocal scrolls_to_bottom, scrolling_up
             if script == _BUBBLES_JS:
                 messages = tail if scrolls_to_bottom >= 3 and not scrolling_up else [earlier]
-                return {"messages": messages, "hasReplies": False}
+                return [{"text": message, "isReply": False} for message in messages]
             if script == _SCROLLER_JS:
                 return True
             if script == _SCROLL_BOTTOM_JS:
@@ -437,25 +437,27 @@ class MaxChatReading(unittest.TestCase):
 
     def test_retries_even_if_chat_was_already_open(self):
         from unittest.mock import Mock
-        from max_chat import MaxChat
+        from max_chat import MaxChat, _Message
 
         chat = MaxChat(None, log=Mock())
         chat.open = Mock()
         chat.open_chat = Mock(return_value=False)
         chat._sleep = Mock()
-        chat._visible_messages = Mock(return_value=["6Б\n1. Орлова Анна"])
-        chat._scan_history = Mock(side_effect=[([], False), (["6Б\n1. Орлова Анна"], False)])
+        messages = [_Message("6Б\n1. Орлова Анна", False)]
+        chat._visible_messages = Mock(return_value=messages)
+        chat._scan_history = Mock(side_effect=[([], False), (messages, False)])
         self.assertEqual(chat.read_lists("Чат", {"6б"}), {"6б": "6Б\n1. Орлова Анна"})
         self.assertEqual(chat._scan_history.call_count, 2)
 
     def test_journal_counts_unique_lists(self):
-        from max_chat import MaxChat
+        from max_chat import MaxChat, _Message
 
         chat = MaxChat(None)
         chat.warnings = []
         roster = "1д (7чел) будет меньше\n1. Первый Ребёнок"
         addon = "1д Другой Ребёнок"
-        self.assertEqual(chat._finish_lists([roster, roster, addon, addon], {"1д"}),
+        messages = [_Message(text, False) for text in (roster, roster, addon, addon)]
+        self.assertEqual(chat._finish_lists(messages, {"1д"}),
                          {"1д": f"{roster}\n{addon}"})
         self.assertEqual(len(chat.warnings), 1)
         self.assertIn("найдено несколько сообщений (2)", chat.warnings[0])
@@ -470,11 +472,15 @@ class MaxChatReading(unittest.TestCase):
         chat.open_chat = Mock()
         chat.page = Mock()
         chat.page.evaluate.side_effect = {
-            _BUBBLES_JS: {"messages": ["6 Ж\u200b\n1. Пример Ребёнок", "6ж Другой Ребёнок"], "hasReplies": True},
+            _BUBBLES_JS: [
+                {"text": "6 Ж\u200b\n1. Пример Ребёнок", "isReply": False},
+                {"text": "6ж Другой Ребёнок", "isReply": False},
+                {"text": "6ж\n1. Третий Ребёнок", "isReply": True},
+            ],
             _SCROLLER_JS: False,
         }.__getitem__
         self.assertEqual(chat.read_lists("Чат", {"6ж"})["6ж"], "6 Ж\u200b\n1. Пример Ребёнок\n6ж Другой Ребёнок")
-        self.assertTrue(any("ответы на сообщения" in warning for warning in chat.warnings))
+        self.assertTrue(any("найдены ответы" in warning for warning in chat.warnings))
         self.assertTrue(any("6ж: найдено несколько сообщений (2)" in warning for warning in chat.warnings))
 
 
