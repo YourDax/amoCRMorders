@@ -21,6 +21,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Set
+from typing import TypeVar
+
+_MessageT = TypeVar("_MessageT")
 
 # латинские буквы, похожие на русские (часто печатают «5B» вместо «5В»)
 _LATIN = str.maketrans("abcehkmoptxy", "авсенкмортху")
@@ -300,7 +303,7 @@ def find_lists(text: str) -> list[tuple[str, str]]:
     return [(k, b) for k, b, _ in parse_message(text)]
 
 
-def merge_history(history: list[str], older: list[str]) -> list[str]:
+def merge_history(history: list[_MessageT], older: list[_MessageT]) -> list[_MessageT]:
     """Склеивает уже прочитанную историю (от старых к новым) с более старым «снимком» экрана.
 
     Снимки перекрываются: ищем самое длинное совпадение конца `older` с началом `history`.

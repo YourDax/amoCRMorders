@@ -13,6 +13,7 @@ import os
 import re
 import time
 from collections import Counter
+from typing import NamedTuple
 
 from playwright.sync_api import BrowserContext, Page
 
@@ -23,6 +24,12 @@ _MAX_HOST = MAX_URL.split("://", 1)[-1].split("/", 1)[0]
 LOGIN_WAIT_MIN = 10
 SCROLL_MAX_STEPS = 400  # ~ несколько тысяч сообщений; дальше история слишком длинная
 BOTTOM_MAX_READS = 6
+_REPLY_SOURCE = "Скопирован ответ на сообщение из MAX."
+
+
+class _Message(NamedTuple):
+    text: str
+    is_reply: bool
 
 _SEARCH_INPUTS = [
     "input.field[placeholder='Найти']",
@@ -71,8 +78,7 @@ _BUBBLES_JS = r"""
     clean.querySelectorAll('div, p, li').forEach(el => el.append('\n'));
     return clean.textContent.split('\n').map(s => s.trim()).filter(Boolean).join('\n');
   };
-  const originalMessages = bubbles.filter(b => !b.querySelector(quote));
-  const messages = originalMessages.map(b => {
+  return bubbles.map(b => {
     const content = '.text, ol, ul';
     const texts = [...b.querySelectorAll(content)].filter(t => {
       const excluded = t.closest(ignored);
@@ -80,9 +86,9 @@ _BUBBLES_JS = r"""
       return (!excluded || excluded === b || !b.contains(excluded))
         && (!parentText || !b.contains(parentText));
     });
-    return (texts.length ? texts.map(cleanText).join('\n') : cleanText(b)).trim();
-  }).filter(Boolean);
-  return {messages, hasReplies: originalMessages.length !== bubbles.length};
+    const text = (texts.length ? texts.map(cleanText).join('\n') : cleanText(b)).trim();
+    return {text, isReply: Boolean(b.querySelector(quote))};
+  });
 }
 """
 # Прокручиваемый контейнер истории — ближайший предок сообщения с прокруткой.
@@ -279,28 +285,30 @@ class MaxChat:
         self.open()
         self.open_chat(chat)
         for _ in range(40):  # сообщения подгружаются после открытия чата
-            if self._visible_messages():
+            if self._visible_messages() or self._saw_replies:
                 break
             self._sleep(250)
         else:
             raise RuntimeError("В чате MAX не видно сообщений")
         history, limited = self._scan_history(need)
-        lists = collect_lists(history, need)
-        if need.difference(lists):
-            self.log(f"MAX: после первого чтения найдено {len(need & lists.keys())} из {len(need)} списков, "
+        originals = collect_lists([msg.text for msg in history if not msg.is_reply], need)
+        if need.difference(originals):
+            self.log(f"MAX: после первого чтения найдено {len(need & originals.keys())} из {len(need)} списков, "
                      "повторяю чтение истории.")
             self._sleep(1500)
             retry_history, retry_limited = self._scan_history(need)
             history = merge_history(history, retry_history)
             limited = limited or retry_limited
         lists = self._finish_lists(history, need)
+        if self._saw_replies:
+            self.warnings.append("В MAX найдены ответы. Их текст используется только для классов и групп без списка в обычных сообщениях.")
         if limited:
             self.warnings.append("Достигнут предел чтения истории MAX. Списки из более ранних сообщений могли не попасть в сделки.")
         return lists
 
-    def _read_bottom(self) -> list[str]:
+    def _read_bottom(self) -> list[_Message]:
         """Дожидается свежих сообщений до начала прокрутки вверх."""
-        history: list[str] = []
+        history: list[_Message] = []
         previous = None
         stable = 0
         for _ in range(BOTTOM_MAX_READS):
@@ -316,18 +324,22 @@ class MaxChat:
             previous = snapshot
         return history
 
-    def _scan_history(self, need: set[str]) -> tuple[list[str], bool]:
+    def _scan_history(self, need: set[str]) -> tuple[list[_Message], bool]:
         if not self.page.evaluate(_SCROLLER_JS):
             return self._visible_messages(), False
         history = self._read_bottom()
-        full = full_list_keys(history, need)
+        full = full_list_keys([msg.text for msg in history if not msg.is_reply], need)
         scan_all = any(is_school_class(key) for key in need)
         still = 0
         for step in range(SCROLL_MAX_STEPS):
             self._check_stop()
             before = len(history)
             history = merge_history(history, self._visible_messages())
-            full |= full_list_keys(history[:len(history) - before + 1], need)
+            oldest = [msg.text for msg in history[:len(history) - before] if not msg.is_reply]
+            # Первый ранее прочитанный обычный текст может продолжать новый заголовок.
+            if oldest:
+                overlap = next((msg.text for msg in history[len(history) - before:] if not msg.is_reply), "")
+                full |= full_list_keys([*oldest, overlap], need)
             if len(history) > before:
                 still = 0
             # У школьного класса списки разных дней могут быть на разных экранах.
@@ -349,17 +361,16 @@ class MaxChat:
             return history, True
         return history, False
 
-    def _visible_messages(self) -> list[str]:
-        result = self.page.evaluate(_BUBBLES_JS)
-        if result["hasReplies"] and not self._saw_replies:
-            self._saw_replies = True
-            self.warnings.append("В MAX найдены ответы на сообщения. Они пропущены целиком.")
-        return result["messages"]
+    def _visible_messages(self) -> list[_Message]:
+        messages = [_Message(row["text"], row["isReply"]) for row in self.page.evaluate(_BUBBLES_JS)]
+        self._saw_replies |= any(msg.is_reply for msg in messages)
+        return [msg for msg in messages if msg.text]
 
-    def _finish_lists(self, messages: list[str], need: set[str]) -> dict[str, str]:
+    def _finish_lists(self, messages: list[_Message], need: set[str]) -> dict[str, str]:
+        originals = [msg.text for msg in messages if not msg.is_reply]
         counts = Counter()
         complete = set()
-        for entries in message_lists(messages, need):
+        for entries in message_lists(originals, need):
             counts.update({key for key, _, _ in entries if key in need})
             complete.update(key for key, _, full in entries if full)
         for key, count in sorted(counts.items()):
@@ -372,4 +383,11 @@ class MaxChat:
                     used = "Взяли последний полный список и дополнения после него."
                 label = "Класс" if class_key(key) else "Группа"
                 self.warnings.append(f"{label} {key}: найдено несколько сообщений ({count}). {used}")
-        return collect_lists(messages, need)
+        lists = collect_lists(originals, need)
+        if need.difference(lists):
+            # Пустая строка сохраняет границу между отдельными ответами.
+            replies = [part for msg in messages if msg.is_reply for part in (msg.text, "")]
+            fallback = collect_lists(replies, need)
+            for key in sorted(need.difference(lists) & fallback.keys()):
+                lists[key] = f"{_REPLY_SOURCE}\n\n{fallback[key]}"
+        return lists
