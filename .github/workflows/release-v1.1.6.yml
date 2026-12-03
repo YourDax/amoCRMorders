@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 00f8d491b7a1099f1ba32f8d2298004f2c952364
+          ref: 7f9b80102e9d1fd78abef47dac829a4f7639af14
 
       - uses: actions/setup-python@v7
         with:
@@ -65,4 +65,4 @@ jobs:
       - name: Публикация релиза
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create v1.1.6 dist/SdelkiAmoCRM-Setup.exe dist/SdelkiAmoCRM-update.zip --target 00f8d491b7a1099f1ba32f8d2298004f2c952364 --title v1.1.6 --generate-notes --latest
+        run: gh release create v1.1.6 dist/SdelkiAmoCRM-Setup.exe dist/SdelkiAmoCRM-update.zip --target 7f9b80102e9d1fd78abef47dac829a4f7639af14 --title v1.1.6 --generate-notes --latest
