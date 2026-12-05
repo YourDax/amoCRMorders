@@ -31,10 +31,11 @@ _WORDS_RE = re.compile(r"\b(класс\w*|кл|группа|гр|group|спис�
 _SCHOOL_KEY_RE = re.compile(r"\d{1,2}(?:[а-я]{1,2}\d{0,2}|/\d{1,2})")
 _KEY_RE = re.compile(rf"(?:\d{{1,2}}|{_SCHOOL_KEY_RE.pattern})")
 _SLASH_CLASS_LABEL = r"\d{1,2}\s*/\s*\d{1,2}"
+_DOT_CLASS_RE = re.compile(r"(?<!\d)\d{1,2}\.\d{1,2}(?!\d)")
 _LETTER_CLASS_LABEL = r"""\d{1,2}\s*[-‐‑–—]?\s*[«"']?[а-яёa-z]{1,2}[»"']?(?:\d{1,2}|\s*[/\\]\s*\d{1,2})?"""
-_CLASS_LABEL = rf"(?:{_SLASH_CLASS_LABEL}|{_LETTER_CLASS_LABEL})"
+_CLASS_LABEL = rf"(?:{_SLASH_CLASS_LABEL}|{_DOT_CLASS_RE.pattern}|{_LETTER_CLASS_LABEL})"
 _TIME_RE = re.compile(r"^\s*(ред\.?\s*)?\d{1,2}:\d{2}(\s*(изменено|ред\.?))?\s*$", re.I)
-_ITEM_NO_RE = re.compile(r"^\s*(\d{1,3})\s*[.)\-–—:]\s*(?=\S)")
+_ITEM_NO_RE = re.compile(r"^\s*(\d{1,3})\s*(?:\.(?!\d)|[)\-–—:])\s*(?=\S)")
 _BARE_ITEM_RE = re.compile(r"^\s*(\d{1,3})\s+(?=[А-ЯЁA-Z][а-яёa-z])")
 _BULLET_ITEM_RE = re.compile(r"^\s*[•●▪*\-–—]\s*(?=\S)")
 _HEADER_MARKS = " ·•📋!‼❗❕"
@@ -81,6 +82,14 @@ def is_school_class(key: str) -> bool:
     return bool(_SCHOOL_KEY_RE.fullmatch(key))
 
 
+def _max_class_key(label: str, need: Set[str]) -> str:
+    normalized, replacements = _DOT_CLASS_RE.subn(lambda match: match[0].replace(".", "/"), label)
+    if not replacements:
+        return class_key(label)
+    key = class_key(normalized)
+    return key if not need or key in need else ""
+
+
 def group_key(text: str) -> str:
     """Ключ группы из таблицы или заголовка MAX."""
     name = _INVISIBLE_RE.sub("", str(text or "")).casefold().replace("ё", "е")
@@ -112,18 +121,18 @@ _PHOTO_HEADER_RE = re.compile(
 def _header_key(line: str, need: Set[str]) -> str:
     """Ключ класса, если строка целиком — заголовок («6Б», «Список 3А:»)."""
     line = _INVISIBLE_RE.sub("", line).replace("\u00a0", " ").lstrip(_HEADER_MARKS)
-    if re.match(r"^\d+\s*[.):]", line):
+    if re.match(r"^\d+\s*(?:\.(?!\d)|[):])", line):
         return ""
     line = _LIST_HEADER_RE.sub("", line)
     line = re.sub(r"[\s:,(–—-]*\d+\s*(?:чел(?:овек[аи]?)?\.?|дет(?:ей|и)|ученик(?:а|ов)?)\s*\)?[.:]?\s*$", "", line, flags=re.I)
     line = re.sub(r"\s*[:–—-]?\s*(?:список детей|на (?:фотосессию|съ[её]мку))\s*[:.]?$", "", line, flags=re.I)
     count = _BARE_COUNT_RE.fullmatch(line)
     if count:
-        key = class_key(count[1])
+        key = _max_class_key(count[1], need)
         if is_school_class(key):
             return key
     photo_header = _PHOTO_HEADER_RE.fullmatch(line)
-    key = class_key(photo_header[1] if photo_header else line)
+    key = _max_class_key(photo_header[1] if photo_header else line, need)
     if key or not need:
         return key
     name = group_key(line)
@@ -160,7 +169,9 @@ def people(line: str, *, roster: bool = False) -> int:
 def _inline(line: str, need: Set[str]):
     match = _INLINE_RE.match(line)
     if match:
-        return class_key(match[1]), match[2]
+        key = _max_class_key(match[1], need)
+        if key:
+            return key, match[2]
     split = re.match(r"^(.+?)\s*[:—–]\s*(\S.*)$", line)
     if split and not _ITEM_NO_RE.match(line):
         key = _header_key(split[1], need)

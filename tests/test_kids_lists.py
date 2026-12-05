@@ -129,6 +129,19 @@ class Messages(unittest.TestCase):
         self.assertEqual({key: count_kids(body) for key, body in collect_lists(messages, need).items()},
                          {"1/12": 2, "2/13": 2})
 
+    def test_dotted_max_labels_match_imported_slash_classes(self):
+        messages = [
+            "Список 1.12 (1):\n1.Орлова Анна",
+            "Фотосессия 2.13:\n1. Петрова Вера",
+            "1/12 класс:\n1. Смирнова Ирина",
+            "2.13 Иванова Мария",
+            "3.14\n1. Волкова Ольга",
+        ]
+        need = {"1/12", "2/13"}
+        self.assertEqual(full_list_keys(messages, need), need)
+        self.assertEqual({key: count_kids(body, {key}) for key, body in collect_lists(messages, need).items()},
+                         {"1/12": 2, "2/13": 2})
+
     def test_separate_class_messages_with_lowercase_given_names(self):
         first = "1г:\nИванова анна\nПетров иван\nСидорова мария"
         second = "1н:\nОрлова елена \nКим мирослав\nВолкова настя"
