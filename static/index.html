@@ -593,7 +593,7 @@ function renderCountWarnings(){
   const box = $("#maxCountWarning");
   const html = warnings.length
     ? `<div class="warn max-count-warning"><strong>${title}</strong>
-         <ul>${warnings.map(warning => `<li>${esc(warning)}</li>`).join("")}</ul></div>`
+         <ul>${warnings.map(warning => `<li${warning.startsWith("Не найдены списки в MAX:") ? ' class="max-missing"' : ''}>${esc(warning)}</li>`).join("")}</ul></div>`
     : "";
   if(box.innerHTML !== html) box.innerHTML = html;
 }
@@ -619,7 +619,7 @@ function paintStatuses(){
     else if(d.done) html = '<span class="badge b-ok">уже создана</span>';
     if(url) html += ` <a href="${esc(url)}" target="_blank">открыть</a>`;
     if(s.note === "ok" || (d.note && !s.status)) html += '<span class="note ok" title="В сделку добавлено примечание со списком детей из MAX">список детей ✓</span>';
-    else if(s.note === "none") html += '<span class="note no" title="В чате MAX нет сообщения со списком этого класса или группы">нет списка в MAX</span>';
+    else if(s.note === "none") html += '<span class="note no max-missing" title="В чате MAX нет сообщения со списком этого класса или группы">нет списка в MAX</span>';
     else if(s.note === "error") html += '<span class="note err" title="Подробности — в журнале">список не добавлен</span>';
     if(Object.hasOwn(s, "countWarning")) d.countWarning = s.countWarning;
     if(d.countWarning) html += ` <span class="note no">${esc(d.countWarning)}</span>`;

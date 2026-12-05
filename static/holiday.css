@@ -11,6 +11,35 @@
   --ornament-shape: polygon(50% 0, 62% 35%, 100% 50%, 62% 65%, 50% 100%, 38% 65%, 0 50%, 38% 35%);
 }
 
+[data-theme="fir"] .max-missing {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--err);
+  border-left-width: 4px;
+  border-radius: 4px;
+  background: var(--err-weak);
+  color: var(--err);
+  font-weight: 700;
+}
+
+[data-theme="fir"] .max-missing::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--err);
+  color: var(--surface);
+  font-size: 11px;
+  line-height: 1;
+}
+
 :root[data-theme="night"] {
   color-scheme: dark;
   --bg: #11152a; --surface: #1b223d; --head: #232e4c; --hover: #283558;
