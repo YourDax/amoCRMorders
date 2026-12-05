@@ -1,0 +1,174 @@
+:root[data-theme="fir"] {
+  color-scheme: dark;
+  --bg: #0c211b; --surface: #142e25; --head: #19392d; --hover: #1c3e32;
+  --text: #fff3dc; --muted: #c4d2bc; --faint: #a4b9a7;
+  --line: #2c493a; --line-2: #57745e; --input: #10251e;
+  --accent: #f3ce83; --accent-hover: #ffe0a2; --accent-weak: #314232; --accent-text: #242214;
+  --ok: #8ce2a8; --err: #ffabae; --err-weak: #4a2b31;
+  --warn: #ffdd96; --warn-weak: #41351f; --warn-line: #b18f51;
+  --banner-start: #142e25; --banner-end: #29523c; --trim: #f3ce83; --ornament: #d56f78;
+  --glow: #30503c; --banner-ink: #fff3dc; --banner-muted: #d3ddc8;
+  --ornament-shape: polygon(50% 0, 62% 35%, 100% 50%, 62% 65%, 50% 100%, 38% 65%, 0 50%, 38% 35%);
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #11152a; --surface: #1b223d; --head: #232e4c; --hover: #283558;
+  --text: #f1f3ff; --muted: #c6cee8; --faint: #aab8df;
+  --line: #374668; --line-2: #596e9a; --input: #151d36;
+  --accent: #b7cfff; --accent-hover: #d6e3ff; --accent-weak: #29385b; --accent-text: #141d38;
+  --ok: #8fe6c8; --err: #ffacbd; --err-weak: #482d48;
+  --warn: #f9d595; --warn-weak: #433448; --warn-line: #b49b6a;
+  --banner-start: #19233d; --banner-end: #43396c; --trim: #b7d5ff; --ornament: #d7adf7;
+  --glow: #302f58; --banner-ink: #f6f2ff; --banner-muted: #dadefa;
+  --ornament-shape: polygon(50% 0, 60% 33%, 86% 14%, 67% 40%, 100% 50%, 67% 60%, 86% 86%, 60% 67%, 50% 100%, 40% 67%, 14% 86%, 33% 60%, 0 50%, 33% 40%, 14% 14%, 40% 33%);
+}
+
+:root[data-theme="frost"] {
+  color-scheme: light;
+  --bg: #e8f2f6; --surface: #fbfeff; --head: #e9f4f8; --hover: #e3f2f8;
+  --text: #17354b; --muted: #405d72; --faint: #4d697d;
+  --line: #d3e2e9; --line-2: #8caebe; --input: #fff;
+  --accent: #155e79; --accent-hover: #104c63; --accent-weak: #d6eaf4; --accent-text: #fff;
+  --ok: #20694f; --err: #a43655; --err-weak: #fbeaf0;
+  --warn: #734f10; --warn-weak: #fff1d2; --warn-line: #bb8c31;
+  --banner-start: #133853; --banner-end: #21617a; --trim: #d3f0ff; --ornament: #a2dacb;
+  --glow: #f9fdff; --banner-ink: #f4fbff; --banner-muted: #e1f3fa;
+}
+
+:root:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) {
+  --r: 8px;
+  --frame-shadow: 0 5px 18px #09152818;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body {
+  background: radial-gradient(ellipse at 75% 0, var(--glow), transparent 650px) var(--bg);
+  min-height: 100vh;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) header {
+  min-height: 55px;
+  border-bottom-color: var(--line);
+  box-shadow: var(--frame-shadow);
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--trim), var(--ornament), transparent);
+  pointer-events: none;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) .app-icon {
+  width: 32px;
+  height: 32px;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) main {
+  gap: 14px;
+  padding-top: 18px;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) .panel {
+  box-shadow: var(--frame-shadow);
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) .tablewrap {
+  border-radius: var(--r) var(--r) 0 0;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) .below {
+  border-radius: 0 0 var(--r) var(--r);
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) .bar {
+  height: 6px;
+  border-radius: 4px;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body:not(.loaded) #drop {
+  position: relative;
+  isolation: isolate;
+  min-height: 176px;
+  padding: 38px 16px;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  background: linear-gradient(115deg, var(--banner-start), var(--banner-end));
+  color: var(--banner-muted);
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body:not(.loaded) #drop::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(circle at 8% 67%, var(--trim) 0 3px, transparent 4px),
+    radial-gradient(circle at 13% 41%, var(--ornament) 0 5px, transparent 6px),
+    radial-gradient(circle at 17% 74%, var(--trim) 0 1px, transparent 2px),
+    radial-gradient(circle at 20% 27%, var(--trim) 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 24%, var(--trim) 0 2px, transparent 3px),
+    radial-gradient(circle at 87% 68%, var(--ornament) 0 4px, transparent 5px),
+    radial-gradient(circle at 92% 43%, var(--trim) 0 3px, transparent 4px),
+    radial-gradient(ellipse at 8% 200%, transparent 62%, var(--trim) 62.4%, transparent 63%),
+    radial-gradient(ellipse at 96% 204%, transparent 64%, var(--ornament) 64.4%, transparent 65%);
+  opacity: .46;
+  mask-image: linear-gradient(90deg, #000 13%, transparent 30% 70%, #000 87%);
+  pointer-events: none;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body:not(.loaded) #drop .big-t {
+  margin-bottom: 4px;
+  color: var(--banner-ink);
+  font-size: clamp(17px, 2.4vw, 24px);
+  letter-spacing: -.025em;
+}
+
+:is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body:not(.loaded) #drop:is(.over, :hover) {
+  border-color: var(--trim);
+  box-shadow: inset 0 0 0 1px var(--trim);
+}
+
+.drop-ornament { display: none; }
+
+@media (min-width: 701px) {
+  :is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body:not(.loaded) .drop-ornament {
+    display: block;
+    position: absolute;
+    width: 34px;
+    height: 34px;
+    top: 28%;
+    left: 17%;
+    background: var(--trim);
+    opacity: .8;
+    clip-path: var(--ornament-shape, none);
+    pointer-events: none;
+  }
+
+  :is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body:not(.loaded) .drop-ornament:nth-child(2) {
+    width: 24px;
+    height: 24px;
+    top: 56%;
+    left: auto;
+    right: 17%;
+    background-color: var(--ornament);
+  }
+
+  [data-theme="frost"] body:not(.loaded) #drop .drop-ornament {
+    background-color: transparent;
+    background-image:
+      linear-gradient(90deg, transparent 46%, var(--trim) 46% 54%, transparent 54%),
+      linear-gradient(30deg, transparent 46%, var(--trim) 46% 54%, transparent 54%),
+      linear-gradient(150deg, transparent 46%, var(--trim) 46% 54%, transparent 54%);
+    border-radius: 50%;
+  }
+}
+
+@media (max-width: 700px) {
+  header { padding-block: 7px; }
+  :is([data-theme="fir"], [data-theme="night"], [data-theme="frost"]) body:not(.loaded) #drop::before {
+    opacity: .2;
+  }
+}

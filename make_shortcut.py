@@ -17,7 +17,7 @@ NAME = "Сделки amoCRM"
 
 def create(target: Path) -> bool:
     target = Path(target).resolve()
-    icon = f"{target},0" if target.suffix.lower() == ".exe" else r"$env:SystemRoot\System32\imageres.dll,109"
+    icon = f"{target},0" if target.suffix.lower() == ".exe" else str(ROOT / "assets" / "holiday.ico")
     style = 1 if target.suffix.lower() == ".exe" else 7  # run.bat — свёрнутой консолью
     ps = f"""
 $desk = [Environment]::GetFolderPath('Desktop')

@@ -45,13 +45,13 @@ a = Analysis(
     excludes=["tkinter", "PIL", "numpy"],
 )
 splash = Splash(
-    "assets/startup.png",
+    "assets/holiday-startup.png",
     binaries=a.binaries,
     datas=a.datas,
-    text_pos=(28, 110),
-    text_size=-17,
+    text_pos=(106, 101),
+    text_size=-15,
     text_font="{Segoe UI}",  # PyInstaller подставляет имя шрифта в Tcl без экранирования.
-    text_color="#334155",
+    text_color="#e5d7b9",
     text_default="Запускаю программу…",
     center="active",
 )
@@ -60,7 +60,7 @@ exe = EXE(
     pyz, a.scripts, splash, [],
     exclude_binaries=True,
     name="SdelkiAmoCRM",
-    icon="assets/icon.ico",
+    icon="assets/holiday.ico",
     console=False,        # без чёрного окна; программа сама закрывается, когда закрыто её окно
     upx=False,
     version=version_info,
