@@ -66,7 +66,11 @@ class ClassKey(unittest.TestCase):
                     "2м2": "2м2", "2м1": "2м1"}
         for raw, key in expected.items():
             self.assertEqual(class_key(raw), key, raw)
-        self.assertEqual(class_key("1/2"), "")
+    def test_numeric_classes_with_slash(self):
+        for raw, key in [("1/12", "1/12"), ("класс 2 / 13:", "2/13"), ("1/2", "1/2")]:
+            self.assertEqual(class_key(raw), key, raw)
+        for raw in ("1/12/2026", "1/1 2", "1/123"):
+            self.assertEqual(class_key(raw), "", raw)
 
     def test_not_class(self):
         for s in ("Спасибо", "12:40", "Иванов Иван", "", "2024"):
@@ -112,6 +116,18 @@ class Messages(unittest.TestCase):
 
     def test_two_classes_in_one_message(self):
         self.assertEqual([k for k, _ in find_lists("1б\n1.Ли\n2.Ким\n2а\n1.Петров")], ["1б", "2а"])
+
+    def test_slash_class_rosters(self):
+        messages = [
+            "Список 1 / 12 (1):\n1. Орлова Анна",
+            "Фотосессия 2/13:\n1. Петрова Вера",
+            "1/12 класс:\n1. Смирнова Ирина",
+            "2/13 Иванова Мария",
+        ]
+        need = {"1/12", "2/13"}
+        self.assertEqual(full_list_keys(messages, need), need)
+        self.assertEqual({key: count_kids(body) for key, body in collect_lists(messages, need).items()},
+                         {"1/12": 2, "2/13": 2})
 
     def test_separate_class_messages_with_lowercase_given_names(self):
         first = "1г:\nИванова анна\nПетров иван\nСидорова мария"

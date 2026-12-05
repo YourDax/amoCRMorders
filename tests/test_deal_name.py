@@ -32,6 +32,12 @@ class DealName(unittest.TestCase):
         self.assertNotEqual(progress_key(progress, "1М/1 Лицей", "Другая"), old_key)
         self.assertNotEqual(progress_key(progress, "1м2 Лицей", "Школа"), old_key)
 
+    def test_progress_reuses_saved_slash_class_with_spaces(self):
+        old_key = json.dumps(["школа", "1 / 12 лицей"], ensure_ascii=False)
+        progress = {old_key: {"status": "ok"}}
+        self.assertEqual(progress_key(progress, "1/12 Лицей", "Школа"), old_key)
+        self.assertNotEqual(progress_key(progress, "1/2 Лицей", "Школа"), old_key)
+
 
 class ImportProgress(unittest.TestCase):
     def test_import_matches_numbered_classes_with_max_keys(self):
@@ -50,7 +56,7 @@ class ImportProgress(unittest.TestCase):
                 sheet = workbook.active
                 sheet.append(["Школа: Лицей"])
                 sheet.append(["Класс", "ФИО КР", "Телефон КР"])
-                for klass in (r"1м\1", "2м2", "2м1"):
+                for klass in (r"1м\1", "2м2", "2м1", "1/12", "2 / 13"):
                     sheet.append([klass, "Иванова Анна", "+79990000001"])
                 data = io.BytesIO()
                 workbook.save(data)
@@ -58,8 +64,8 @@ class ImportProgress(unittest.TestCase):
                 response = app.app.test_client().post("/api/parse", data={"file": (data, "a.xlsx")})
                 self.assertEqual(response.status_code, 200)
                 deals = response.get_json()["deals"]
-                self.assertEqual([d["klass"] for d in deals], [r"1м\1", "2м2", "2м1"])
-                self.assertEqual([app.roster_key(d) for d in deals], ["1м1", "2м2", "2м1"])
+                self.assertEqual([d["klass"] for d in deals], [r"1м\1", "2м2", "2м1", "1/12", "2 / 13"])
+                self.assertEqual([app.roster_key(d) for d in deals], ["1м1", "2м2", "2м1", "1/12", "2/13"])
 
     def test_new_import_starts_fresh_and_history_resumes(self):
         import openpyxl

@@ -28,9 +28,11 @@ _MessageT = TypeVar("_MessageT")
 # латинские буквы, похожие на русские (часто печатают «5B» вместо «5В»)
 _LATIN = str.maketrans("abcehkmoptxy", "авсенкмортху")
 _WORDS_RE = re.compile(r"\b(класс\w*|кл|группа|гр|group|список\w*)\b\.?", re.I)
-_SCHOOL_KEY_RE = re.compile(r"\d{1,2}[а-я]{1,2}\d{0,2}")
+_SCHOOL_KEY_RE = re.compile(r"\d{1,2}(?:[а-я]{1,2}\d{0,2}|/\d{1,2})")
 _KEY_RE = re.compile(rf"(?:\d{{1,2}}|{_SCHOOL_KEY_RE.pattern})")
-_CLASS_LABEL = r"""\d{1,2}\s*[-‐‑–—]?\s*[«"']?[а-яёa-z]{1,2}[»"']?(?:\d{1,2}|\s*[/\\]\s*\d{1,2})?"""
+_SLASH_CLASS_LABEL = r"\d{1,2}\s*/\s*\d{1,2}"
+_LETTER_CLASS_LABEL = r"""\d{1,2}\s*[-‐‑–—]?\s*[«"']?[а-яёa-z]{1,2}[»"']?(?:\d{1,2}|\s*[/\\]\s*\d{1,2})?"""
+_CLASS_LABEL = rf"(?:{_SLASH_CLASS_LABEL}|{_LETTER_CLASS_LABEL})"
 _TIME_RE = re.compile(r"^\s*(ред\.?\s*)?\d{1,2}:\d{2}(\s*(изменено|ред\.?))?\s*$", re.I)
 _ITEM_NO_RE = re.compile(r"^\s*(\d{1,3})\s*[.)\-–—:]\s*(?=\S)")
 _BARE_ITEM_RE = re.compile(r"^\s*(\d{1,3})\s+(?=[А-ЯЁA-Z][а-яёa-z])")
@@ -61,10 +63,13 @@ def class_key(text: str) -> str:
     """«6 «Б» класс» → «6б», «гр.11» → «11». Пусто, если это не похоже на класс/группу."""
     s = _INVISIBLE_RE.sub("", str(text or "")).strip().lower().replace("ё", "е")
     s = _WORDS_RE.sub(" ", s)
+    label = s.strip().strip(":;.\"'«»“”„№").strip()
+    if re.fullmatch(_SLASH_CLASS_LABEL, label):
+        return re.sub(r"\s+", "", label)
     s = re.sub(r"[\s\-‐‑–—_.,:;\"'«»“”„()№]+", "", s)
     s = s.translate(_LATIN)
     s = re.sub(r"(?<=[а-я])[/\\](?=\d{1,2}$)", "", s)
-    return s if _KEY_RE.fullmatch(s) else ""
+    return s if "/" not in s and _KEY_RE.fullmatch(s) else ""
 
 
 _GROUP_PREFIX = re.compile(r"^(?:гр\.\s*|(?:гр|групп[аыуе]|group)\b[\s:№.]+)", re.I)

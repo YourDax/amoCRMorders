@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "amoCRMorders"
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 FROZEN = bool(getattr(sys, "frozen", False))
 RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))

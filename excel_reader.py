@@ -73,7 +73,8 @@ def deal_identity(name: str) -> str:
             key = class_key(candidate)
             if end > i + 1 and class_key(words[i]) and not words[i].isdigit():
                 continue
-            if key and not (end > i + 1 and words[end-1].isdigit() and not words[i].startswith("гр")):
+            if key and not (end > i + 1 and words[end-1].isdigit()
+                            and "/" not in key and not words[i].startswith("гр")):
                 words[i:end] = [key]
                 return " ".join(words)
     return " ".join(words)
@@ -86,8 +87,8 @@ def progress_key(progress, name, pipeline):
     key = json.dumps([pipeline_key, identity], ensure_ascii=False)
     if key in progress:
         return key
-    # До распознавания цифровых суффиксов ключ мог хранить исходное написание.
-    if not pipeline_key or re.search(r"\b\d{1,2}[а-я]{1,2}\d{1,2}\b", identity):
+    # Старые ключи могут хранить исходное написание класса.
+    if not pipeline_key or re.search(r"\b\d{1,2}(?:[а-я]{1,2}|/)\d{1,2}\b", identity):
         for saved in progress:
             if not saved.startswith("["):
                 continue
