@@ -35,7 +35,9 @@ SEL = {
     "contact_name_placeholder": "Добавить контакт",
     "new_contact_row": "#new_contact_form",
     "new_contact_plus": "#new_contact_form:not(.expanded) .linked-form__field-userpic_is-add",
-    "new_contact_name": "input.js-suggest-contact-company",
+    "new_contact_expanded": "#new_contact_form.expanded",
+    "new_contact_name": '.linked-form__field__value-name input.linked-form__cf:not([readonly])',
+    "new_contact_phone": 'input.js-linked-pei[data-type="phone"]',
     "label_phone": "Раб. тел.",
     "label_position": "Должность",
     "label_company": "Компания",
@@ -225,11 +227,10 @@ class AmoBot:
     @staticmethod
     def _field_by_label(scope: Locator, label: str) -> Locator:
         """Первое видимое текстовое поле в строке с подписью label."""
-        return scope.locator(
-            f'xpath=.//*[normalize-space(text())="{label}"]'
-            f'/ancestor::*[.//input[not(@type="hidden") and not(@type="checkbox")]][1]'
+        return scope.get_by_text(label, exact=True).locator(
+            'xpath=ancestor::*[.//input[not(@type="hidden") and not(@type="checkbox")]][1]'
             f'//input[not(@type="hidden") and not(@type="checkbox")]'
-        ).first
+        ).locator("visible=true").first
 
     def _click_save(self):
         p = self.page
@@ -576,39 +577,44 @@ class AmoBot:
             self._wait_until(contact_ready, self.timeout)
         if name_inp is None:
             raise RuntimeError("Не нашёл пустое поле «Добавить контакт»")
-        new_row = p.locator(SEL["new_contact_row"])
         in_new_row = name_inp.evaluate("(input, row) => !!input.closest(row)", SEL["new_contact_row"])
-        form = new_row if in_new_row else self._contact_form(name_inp)
-
-        self.check_stop()
-        name_inp.click()
-        name_inp.fill(c.name)
-        # Уходим из подсказок в телефон. Если строка осталась свёрнутой, раскрываем её плюсиком.
-        self.check_stop()
-        phone_inp = self._field_by_label(form, SEL["label_phone"])
-        try:
-            phone_inp.click(timeout=min(self.timeout, 1200) if in_new_row else self.timeout)
-        except PWTimeout:
-            self.check_stop()
-            if not in_new_row:
-                raise
+        if in_new_row:
+            form = p.locator(SEL["new_contact_expanded"])
             plus = p.locator(SEL["new_contact_plus"])
             if plus.is_visible():
                 self.log_cb("   Раскрываю форму нового контакта кнопкой «+»")
-                plus.click(timeout=self.timeout)
-                phone_inp.wait_for(state="visible", timeout=self.timeout)
-                self.check_stop()
-                expanded_name = new_row.locator(SEL["new_contact_name"]).or_(
-                    new_row.get_by_placeholder(SEL["contact_name_placeholder"], exact=True)
-                ).locator("visible=true").first
-                if expanded_name.input_value(timeout=self.timeout) != c.name:
-                    expanded_name.fill(c.name)
-            phone_inp.click(timeout=self.timeout)
-        phone_inp.fill(c.phone_field)
+                try:
+                    plus.click(timeout=min(self.timeout, 1200))
+                    form.wait_for(state="visible", timeout=min(self.timeout, 1200))
+                except PWTimeout:
+                    self.check_stop()
+                    if plus.is_visible():
+                        # При перекрытии плюсика передаём событие прямо его обработчику.
+                        plus.dispatch_event("click", timeout=self.timeout)
+            try:
+                form.wait_for(state="visible", timeout=self.timeout)
+            except PWTimeout as exc:
+                raise RuntimeError("После нажатия «+» форма нового контакта не раскрылась") from exc
+            name_inp = form.get_by_placeholder(SEL["contact_name_placeholder"], exact=True).or_(
+                form.locator(SEL["new_contact_name"])
+            ).locator("visible=true").first
+        else:
+            form = self._contact_form(name_inp)
+            name_inp.click()
+
+        self.check_stop()
+        name_inp.fill(c.name)
+        self.check_stop()
+        phone_inp = form.locator(SEL["new_contact_phone"]).locator("visible=true").first
+        if not phone_inp.count():
+            phone_inp = self._field_by_label(form, SEL["label_phone"])
+        try:
+            phone_inp.fill(c.phone_field)
+        except PWTimeout as exc:
+            raise RuntimeError("Форма контакта открылась, но не удалось заполнить «Раб. тел.»") from exc
 
         self.check_stop()
         pos_inp = self._field_by_label(form, SEL["label_position"])
-        pos_inp.click()
         pos_inp.fill(c.role)
 
         if company:
