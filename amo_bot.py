@@ -577,8 +577,12 @@ class AmoBot:
             self._wait_until(contact_ready, self.timeout)
         if name_inp is None:
             raise RuntimeError("Не нашёл пустое поле «Добавить контакт»")
-        in_new_row = name_inp.evaluate("(input, row) => !!input.closest(row)", SEL["new_contact_row"])
-        if in_new_row:
+        # В новой сделке поле раскрывается при фокусе. Плюсик нужен в сохранённой карточке.
+        new_deal = "/leads/add" in urlsplit(p.url).path
+        use_plus = not new_deal and name_inp.evaluate(
+            "(input, row) => !!input.closest(row)", SEL["new_contact_row"]
+        )
+        if use_plus:
             form = p.locator(SEL["new_contact_expanded"])
             plus = p.locator(SEL["new_contact_plus"])
             if plus.is_visible():
@@ -605,9 +609,13 @@ class AmoBot:
         self.check_stop()
         name_inp.fill(c.name)
         self.check_stop()
-        phone_inp = form.locator(SEL["new_contact_phone"]).locator("visible=true").first
-        if not phone_inp.count():
+        if use_plus:
+            phone_inp = form.locator(SEL["new_contact_phone"]).locator("visible=true").first
+            if not phone_inp.count():
+                phone_inp = self._field_by_label(form, SEL["label_phone"])
+        else:
             phone_inp = self._field_by_label(form, SEL["label_phone"])
+            phone_inp.click()
         try:
             phone_inp.fill(c.phone_field)
         except PWTimeout as exc:
@@ -615,6 +623,8 @@ class AmoBot:
 
         self.check_stop()
         pos_inp = self._field_by_label(form, SEL["label_position"])
+        if not use_plus:
+            pos_inp.click()
         pos_inp.fill(c.role)
 
         if company:
@@ -626,6 +636,17 @@ class AmoBot:
             comp_inp.click()
             comp_inp.fill(company)
             self._mouse_away()
+
+        if new_deal and c.name:
+            confirmed_name = name_inp.locator("visible=true")
+            if not confirmed_name.count():
+                confirmed_name = form.locator(SEL["new_contact_name"]).locator("visible=true").first
+            try:
+                actual_name = confirmed_name.input_value(timeout=min(self.timeout, 1500))
+            except PWTimeout as exc:
+                raise RuntimeError("Не удалось проверить имя первого контакта перед сохранением") from exc
+            if actual_name.split() != c.name.split():
+                raise RuntimeError("Имя первого контакта не сохранилось в форме новой сделки")
 
     def save(self):
         """После нажатия «Сохранить» «Стоп» уже не прерывает: иначе сделка может сохраниться,
