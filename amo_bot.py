@@ -33,6 +33,9 @@ SEL = {
     "tag_create": re.compile(r"^\s*[↵⏎]?\s*создать\s+т[еэ]г(?:\s|$)", re.IGNORECASE),
     # контакт
     "contact_name_placeholder": "Добавить контакт",
+    "new_contact_row": "#new_contact_form",
+    "new_contact_plus": "#new_contact_form:not(.expanded) .linked-form__field-userpic_is-add",
+    "new_contact_name": "input.js-suggest-contact-company",
     "label_phone": "Раб. тел.",
     "label_position": "Должность",
     "label_company": "Компания",
@@ -573,16 +576,34 @@ class AmoBot:
             self._wait_until(contact_ready, self.timeout)
         if name_inp is None:
             raise RuntimeError("Не нашёл пустое поле «Добавить контакт»")
-        form = self._contact_form(name_inp)
+        new_row = p.locator(SEL["new_contact_row"])
+        in_new_row = name_inp.evaluate("(input, row) => !!input.closest(row)", SEL["new_contact_row"])
+        form = new_row if in_new_row else self._contact_form(name_inp)
 
         self.check_stop()
         name_inp.click()
         name_inp.fill(c.name)
-        # amoCRM показывает подсказки существующих контактов — не выбираем их,
-        # просто уходим в следующее поле, чтобы создался новый контакт.
+        # Уходим из подсказок в телефон. Если строка осталась свёрнутой, раскрываем её плюсиком.
         self.check_stop()
         phone_inp = self._field_by_label(form, SEL["label_phone"])
-        phone_inp.click()
+        try:
+            phone_inp.click(timeout=min(self.timeout, 1200) if in_new_row else self.timeout)
+        except PWTimeout:
+            self.check_stop()
+            if not in_new_row:
+                raise
+            plus = p.locator(SEL["new_contact_plus"])
+            if plus.is_visible():
+                self.log_cb("   Раскрываю форму нового контакта кнопкой «+»")
+                plus.click(timeout=self.timeout)
+                phone_inp.wait_for(state="visible", timeout=self.timeout)
+                self.check_stop()
+                expanded_name = new_row.locator(SEL["new_contact_name"]).or_(
+                    new_row.get_by_placeholder(SEL["contact_name_placeholder"], exact=True)
+                ).locator("visible=true").first
+                if expanded_name.input_value(timeout=self.timeout) != c.name:
+                    expanded_name.fill(c.name)
+            phone_inp.click(timeout=self.timeout)
         phone_inp.fill(c.phone_field)
 
         self.check_stop()
